@@ -22,14 +22,13 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK Licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
 
       - name: Install Dependencies & Prepare Offline Base APK Assets
         run: |
           npm install --no-audit --no-fund
           npm run prepare:apk
-          echo "APK bundled assets:"
           ls -lh www/assets/models/
           ls -lh www/vendor/three/
 
