@@ -1,0 +1,10 @@
+{
+  "appId": "com.primevalwilds.game",
+  "appName": "Primeval Wilds",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#0b120e"
+  }
+}

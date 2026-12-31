@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0b120e" />
+  <title>Primeval Wilds — Real 3D Mobile</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="gameContainer"></div>
+  <div id="speedBlurOverlay" class="speed-blur-overlay"></div>
+
+  <!-- Lobby / Start Screen (Never blocks play on network) -->
+  <div id="startOverlay" class="overlay">
+    <div class="overlay-card">
+      <div class="eyebrow">REAL 3D MOBILE · OFFLINE ENGINE</div>
+      <h1>Primeval Wilds</h1>
+      <p id="loadingStatus">Ready to launch with Base Pack (Cabin + Jeep)</p>
+      <div class="load-bar-wrap">
+        <div id="loadBarFill" class="load-bar-fill"></div>
+      </div>
+      <div id="loadPercent" class="load-percent">0%</div>
+      <button id="startBtn" class="start-btn" type="button">PLAY GAME</button>
+      <button id="openPacksLobbyBtn" class="secondary-btn" type="button">MAPS & PACKS</button>
+    </div>
+  </div>
+
+  <!-- In-Game HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top-left">
+      <div class="stat-group">
+        <div class="stat-label">HP <span id="hpText">100</span> <span id="fpsLabel" class="fps-badge">-- FPS</span></div>
+        <div class="bar"><div id="hpBar" class="bar-fill hp"></div></div>
+      </div>
+      <div class="stat-group">
+        <div class="stat-label">ENERGY <span id="staminaText">100</span></div>
+        <div class="bar"><div id="staminaBar" class="bar-fill stamina"></div></div>
+      </div>
+      <div class="info-pill">
+        <span id="statusText">On Foot · Ready</span>
+        <span id="speedLabel" class="speed-readout hidden">0 km/h · 4x4</span>
+      </div>
+    </div>
+
+    <div class="hud-top-right">
+      <div id="minimapWrap" class="minimap-wrap" data-hud-id="minimapWrap" data-hud-label="Minimap">
+        <canvas id="minimap" width="92" height="92"></canvas>
+      </div>
+      <div class="hud-buttons">
+        <button id="packsBtn" class="hud-btn accent" type="button">PACKS</button>
+        <button id="hudEditBtn" class="hud-btn accent" type="button">HUD</button>
+        <button id="settingsBtn" class="hud-btn" type="button">GFX</button>
+        <button id="camBtn" class="hud-btn" type="button">CAM</button>
+        <button id="lightsBtn" class="hud-btn" type="button">LIGHT</button>
+        <button id="soundBtn" class="hud-btn" type="button">SFX</button>
+      </div>
+    </div>
+
+    <div id="toastBanner" class="toast-banner hidden"></div>
+
+    <!-- Left Joystick -->
+    <div id="joystickZone" class="joystick-zone hud-movable" data-hud-id="joystickZone" data-hud-label="Joystick">
+      <div id="joystickKnob" class="joystick-knob"></div>
+    </div>
+
+    <!-- Right Action Controls (Independently Movable & Resizable in HUD Editor) -->
+    <button id="btnSit" class="action-btn hud-movable" data-hud-id="btnSit" data-hud-label="SIT" type="button">
+      <span class="ico">SIT</span>
+    </button>
+    <button id="btnRun" class="action-btn hud-movable" data-hud-id="btnRun" data-hud-label="RUN" type="button">
+      <span class="ico">RUN</span>
+    </button>
+    <button id="btnDrive" class="action-btn drive hud-movable" data-hud-id="btnDrive" data-hud-label="DRIVE" type="button">
+      <span class="ico">DRIVE</span>
+    </button>
+    <button id="btnJump" class="action-btn jump hud-movable" data-hud-id="btnJump" data-hud-label="JUMP" type="button">
+      <span class="ico">JUMP</span>
+    </button>
+  </div>
+
+  <!-- Custom HUD Editor Toolbar (Free Fire style) -->
+  <div id="hudEditorBar" class="hud-editor-bar hidden">
+    <div class="editor-title">HUD Edit Mode — Drag any button (<span id="selectedHudLabel">None</span>)</div>
+    <div class="editor-sliders">
+      <label>Size <input id="hudSizeSlider" type="range" min="0.6" max="1.6" step="0.05" value="1" /></label>
+      <label>Opacity <input id="hudOpacitySlider" type="range" min="0.25" max="1" step="0.05" value="1" /></label>
+    </div>
+    <div class="editor-actions">
+      <button id="hudResetBtn" class="panel-btn" type="button">RESET</button>
+      <button id="hudSaveBtn" class="panel-btn primary" type="button">SAVE HUD</button>
+    </div>
+  </div>
+
+  <!-- Maps & Resource Packs Downloader Modal (Free Fire style) -->
+  <div id="packsModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Maps & Resource Packs</h2>
+        <button id="closePacksBtn" class="close-btn" type="button">✕</button>
+      </div>
+      <p class="modal-sub">Large maps download once and stay saved in phone storage for offline play.</p>
+
+      <div class="pack-item">
+        <div>
+          <div class="pack-name">Base Pack (Cabin + Jeep + Character)</div>
+          <div class="pack-meta">36.7 MB · Built into APK</div>
+        </div>
+        <span class="badge installed">INSTALLED</span>
+      </div>
+
+      <div class="pack-item">
+        <div class="pack-info">
+          <div class="pack-name">Forest Road Map (Full Real 3D)</div>
+          <div id="forestPackMeta" class="pack-meta">~85.4 MB · Not downloaded</div>
+          <div class="load-bar-wrap small">
+            <div id="forestPackBar" class="load-bar-fill"></div>
+          </div>
+        </div>
+        <div class="pack-actions">
+          <button id="forestDownloadBtn" class="panel-btn primary" type="button">DOWNLOAD</button>
+          <button id="forestDeleteBtn" class="panel-btn danger hidden" type="button">DELETE</button>
+        </div>
+      </div>
+
+      <div id="packStorageInfo" class="storage-note"></div>
+    </div>
+  </div>
+
+  <!-- Graphics Settings Modal -->
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Graphics Settings</h2>
+        <button id="closeSettingsBtn" class="close-btn" type="button">✕</button>
+      </div>
+      <p class="modal-sub">Lower quality increases FPS and stops lag on mobile phones.</p>
+      <div class="gfx-grid">
+        <button class="gfx-btn" data-gfx="low" type="button">
+          <strong>SMOOTH (Low)</strong>
+          <span>Best FPS · Shadows Off</span>
+        </button>
+        <button class="gfx-btn active" data-gfx="medium" type="button">
+          <strong>STANDARD (Medium)</strong>
+          <span>Balanced · Soft Shadows</span>
+        </button>
+        <button class="gfx-btn" data-gfx="high" type="button">
+          <strong>ULTRA (High)</strong>
+          <span>Sharpest · Full Detail</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
