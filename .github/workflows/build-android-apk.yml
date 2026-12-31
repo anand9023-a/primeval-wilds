@@ -25,20 +25,99 @@ jobs:
       - name: Accept Android SDK Licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
 
-      - name: Install Dependencies & Prepare Offline Base APK Assets
+      - name: Install Dependencies & Prepare Offline Assets
         run: |
           npm install --no-audit --no-fund
           npm run prepare:apk
+          cp assets/logo.png www/assets/logo.png || true
           ls -lh www/assets/models/
           ls -lh www/vendor/three/
 
-      - name: Build Capacitor Android Project (Landscape Lock from Launch)
+      - name: Build Capacitor Android Project (Landscape + Fullscreen + Custom Icon)
         run: |
           npx cap add android
+
+          # 1. Force sensorLandscape + INTERNET permission in AndroidManifest.xml
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           sed -i 's/android:configChanges="/android:screenOrientation="sensorLandscape" android:configChanges="/g' "$MANIFEST"
           grep -q "android.permission.INTERNET" "$MANIFEST" || sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET" />\n    <application|' "$MANIFEST"
-          grep -n "screenOrientation" "$MANIFEST" || true
+
+          # 2. Bump versionCode so APK always installs as an UPDATE (no delete needed!)
+          GRADLE="android/app/build.gradle"
+          sed -i 's/versionCode [0-9]*/versionCode 2/' "$GRADLE"
+          sed -i 's/versionName "[^"]*"/versionName "1.2.0"/' "$GRADLE"
+
+          # 3. Copy custom launcher icons into all mipmap-* folders
+          if [ -d "android-icons" ]; then
+            cp -rf android-icons/* android/app/src/main/res/
+            # Set adaptive icon background to pure black
+            BG="android/app/src/main/res/values/ic_launcher_background.xml"
+            if [ -f "$BG" ]; then
+              sed -i 's/#[0-9a-fA-F]\{6\}/#000000/g' "$BG"
+            fi
+          fi
+
+          # 4. Patch styles.xml for true fullscreen + notch cutout (no side grey bar!)
+          STYLES="android/app/src/main/res/values/styles.xml"
+          if [ -f "$STYLES" ]; then
+            python3 - << 'PYEOF'
+from pathlib import Path
+p = Path("android/app/src/main/res/values/styles.xml")
+txt = p.read_text(encoding="utf-8")
+extra = (
+    '        <item name="android:windowFullscreen">true</item>\n'
+    '        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>\n'
+    '        <item name="android:windowBackground">@android:color/black</item>\n'
+    '    </style>'
+)
+if 'windowLayoutInDisplayCutoutMode' not in txt:
+    txt = txt.replace('</style>', extra, 1)
+    p.write_text(txt, encoding="utf-8")
+PYEOF
+          fi
+
+          # 5. Patch MainActivity.java for sticky immersive fullscreen
+          MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
+          if [ -n "$MAIN_ACT" ]; then
+            cat > "$MAIN_ACT" << 'JAVAEOF'
+package com.primalx.survival;
+
+import android.os.Bundle;
+import android.view.View;
+import android.view.WindowManager;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        hideSystemUI();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            hideSystemUI();
+        }
+    }
+
+    private void hideSystemUI() {
+        View decorView = getWindow().getDecorView();
+        decorView.setSystemUiVisibility(
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+            | View.SYSTEM_UI_FLAG_FULLSCREEN
+        );
+    }
+}
+JAVAEOF
+          fi
+
           npx cap sync android
 
       - name: Build Debug APK
@@ -50,5 +129,5 @@ jobs:
       - name: Upload Downloadable APK
         uses: actions/upload-artifact@v4
         with:
-          name: primalx-android-apk
+          name: the-forest-android-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk

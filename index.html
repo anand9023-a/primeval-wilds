@@ -4,8 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="theme-color" content="#0a0c0a" />
-  <title>PRIMALX — Prehistoric Open World</title>
+  <meta name="theme-color" content="#000000" />
+  <script>
+    window.__showBootErr = function(msg) {
+      var el = document.getElementById("loadingStatus");
+      if (el) el.textContent = "Error: " + msg;
+    };
+    window.addEventListener("error", function(e) { window.__showBootErr(e.message || "Script error"); });
+    window.addEventListener("unhandledrejection", function(e) { window.__showBootErr((e.reason && e.reason.message) || String(e.reason)); });
+  </script>
+  <title>The Forest — Open World Survival</title>
   <link rel="stylesheet" href="./styles.css" />
   <script type="importmap">
     {
@@ -23,16 +31,7 @@
   <div id="splashScreen" class="splash-screen">
     <div class="splash-content">
       <div class="brand-logo large">
-        <svg viewBox="0 0 64 64" class="logo-svg" aria-hidden="true">
-          <polygon points="32,4 58,20 58,44 32,60 6,44 6,20" fill="#102016" stroke="#f5b942" stroke-width="3"/>
-          <path d="M18 44 L32 16 L46 44 Z" fill="#2e593d"/>
-          <path d="M23 44 L32 25 L41 44 Z" fill="#4ae57d" opacity="0.85"/>
-          <path d="M28 48 L36 30 M32 49 L40 34" stroke="#f5b942" stroke-width="3" stroke-linecap="round"/>
-        </svg>
-        <div class="brand-text">
-          <span class="brand-main">PRIMAL<span>X</span></span>
-          <span class="brand-sub">OPEN WORLD SURVIVAL</span>
-        </div>
+        <img src="./assets/logo.png" alt="The Forest" class="splash-logo-img" />
       </div>
 
       <div class="splash-loader">
@@ -52,13 +51,9 @@
     <!-- Top-Left: Logo + Survivor Profile -->
     <div class="lobby-top-left">
       <div class="profile-chip">
-        <svg viewBox="0 0 64 64" class="logo-svg small" aria-hidden="true">
-          <polygon points="32,4 58,20 58,44 32,60 6,44 6,20" fill="#102016" stroke="#f5b942" stroke-width="3.5"/>
-          <path d="M18 44 L32 16 L46 44 Z" fill="#4ae57d"/>
-          <path d="M28 48 L36 30" stroke="#f5b942" stroke-width="3.5" stroke-linecap="round"/>
-        </svg>
+        <img src="./assets/logo.png" alt="The Forest" class="lobby-logo-img" />
         <div>
-          <div class="profile-name">PRIMAL<span class="amber">X</span> · P1</div>
+          <div class="profile-name">THE <span class="amber">FOREST</span> · P1</div>
           <div id="lobbyEnvLabel" class="profile-sub">LVL 1 · BASE CAMP</div>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { SoundEngine } from './audio.js';
+import { GameAudio } from './audio.js';
 import { initHudEditor } from './hud.js';
 import {
   getPackBlob,
@@ -88,7 +88,7 @@ const settingsModal = document.getElementById('settingsModal');
 const closeSettingsBtn = document.getElementById('closeSettingsBtn');
 const gfxButtons = Array.from(document.querySelectorAll('.gfx-btn'));
 
-const sound = new SoundEngine();
+const sound = new GameAudio();
 let toastTimer = null;
 function showToast(msg, ms = 2400) {
   toastBanner.textContent = msg;
@@ -358,7 +358,7 @@ function enterLobby() {
   enteredLobby = true;
   loadBarFill.style.width = '100%';
   loadPercent.textContent = '100%';
-  loadingStatus.textContent = 'Welcome to PRIMALX!';
+  loadingStatus.textContent = 'Welcome to The Forest!';
   setTimeout(() => {
     splashScreen.classList.add('hidden');
     lobbyOverlay.classList.remove('hidden');
@@ -700,7 +700,7 @@ function goToGame() {
   lobbyOverlay.classList.add('hidden');
   lobbyRing.visible = false;
   hud.classList.remove('hidden');
-  sound.resume();
+  sound.init();
   try {
     if (document.documentElement.requestFullscreen) {
       document.documentElement.requestFullscreen().catch(() => {});
@@ -782,7 +782,7 @@ camBtn.addEventListener('click', () => {
 
 function toggleSound() {
   state.soundOn = !state.soundOn;
-  sound.setMuted(!state.soundOn);
+  sound.setEnabled(state.soundOn);
   showToast(state.soundOn ? 'Sound ON' : 'Sound MUTED');
 }
 soundBtn.addEventListener('click', toggleSound);

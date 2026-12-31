@@ -1,10 +1,10 @@
 {
   "appId": "com.primalx.survival",
-  "appName": "PRIMALX",
+  "appName": "The Forest",
   "webDir": "www",
   "bundledWebRuntime": false,
   "android": {
     "allowMixedContent": true,
-    "backgroundColor": "#0a0c0a"
+    "backgroundColor": "#000000"
   }
 }

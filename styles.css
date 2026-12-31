@@ -488,3 +488,25 @@ body.hud-editing .hud-selected {
   pointer-events: none;
   z-index: 90;
 }
+
+/* Uploaded The Forest Logo */
+.splash-screen {
+  background: radial-gradient(circle at 50% 42%, rgba(245, 185, 66, 0.12), #000000 68%) !important;
+}
+.splash-logo-img {
+  width: min(46vw, 220px);
+  height: min(46vw, 220px);
+  object-fit: cover;
+  border-radius: 20px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.85);
+}
+.lobby-logo-img {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid rgba(245, 185, 66, 0.65);
+}
+html, body {
+  background: #000000 !important;
+}
