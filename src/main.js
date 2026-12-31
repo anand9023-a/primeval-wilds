@@ -5,28 +5,53 @@ import { SoundEngine } from './audio.js';
 import { initHudEditor } from './hud.js';
 import {
   getPackBlob,
+  savePackBlob,
   downloadPackWithProgress,
   deletePackBlob,
 } from './storage.js';
 
+const EARTH_GRAVITY = 9.81; // m/s^2
 const FOREST_PACK_KEY = 'forest_road_v1';
 const FOREST_PACK_URL =
   'https://anand9023-a.github.io/primeval-wilds/packs/forest_road.glb';
-const GFX_STORAGE_KEY = 'primeval_gfx_preset_v1';
+const GFX_STORAGE_KEY = 'primalx_gfx_preset_v1';
+const CUSTOM_MODELS_META_KEY = 'primalx_custom_models_meta_v1';
 
-// DOM Elements
-const container = document.getElementById('gameContainer');
-const startOverlay = document.getElementById('startOverlay');
+// Visible safety error reporter
 const loadingStatus = document.getElementById('loadingStatus');
+window.addEventListener('error', (e) => {
+  if (loadingStatus) loadingStatus.textContent = `Err: ${e.message}`;
+});
+
+// Try landscape lock immediately if supported
+try {
+  if (screen.orientation && screen.orientation.lock) {
+    screen.orientation.lock('landscape').catch(() => {});
+  }
+} catch {}
+
+// DOM
+const container = document.getElementById('gameContainer');
+const splashScreen = document.getElementById('splashScreen');
+const lobbyOverlay = document.getElementById('lobbyOverlay');
 const loadBarFill = document.getElementById('loadBarFill');
 const loadPercent = document.getElementById('loadPercent');
 const startBtn = document.getElementById('startBtn');
-const openPacksLobbyBtn = document.getElementById('openPacksLobbyBtn');
+const lobbyEnvLabel = document.getElementById('lobbyEnvLabel');
+const lobbyPacksBtn = document.getElementById('lobbyPacksBtn');
+const lobbyHudBtn = document.getElementById('lobbyHudBtn');
+const lobbyGfxBtn = document.getElementById('lobbyGfxBtn');
+const lobbySoundBtn = document.getElementById('lobbySoundBtn');
+const lobbyImportBtn = document.getElementById('lobbyImportBtn');
+const lobbyStorageBtn = document.getElementById('lobbyStorageBtn');
+const lobbyDownloadBtn = document.getElementById('lobbyDownloadBtn');
+const lobbyMapTitle = document.getElementById('lobbyMapTitle');
+const lobbyMapSub = document.getElementById('lobbyMapSub');
+const packsDot = document.getElementById('packsDot');
+
 const hud = document.getElementById('hud');
 const fpsLabel = document.getElementById('fpsLabel');
 const statusText = document.getElementById('statusText');
-const speedLabel = document.getElementById('speedLabel');
-const speedBlurOverlay = document.getElementById('speedBlurOverlay');
 const toastBanner = document.getElementById('toastBanner');
 const minimapCanvas = document.getElementById('minimap');
 const minimapCtx = minimapCanvas.getContext('2d');
@@ -35,13 +60,14 @@ const joystickZone = document.getElementById('joystickZone');
 const joystickKnob = document.getElementById('joystickKnob');
 const btnSit = document.getElementById('btnSit');
 const btnRun = document.getElementById('btnRun');
-const btnDrive = document.getElementById('btnDrive');
 const btnJump = document.getElementById('btnJump');
+const lobbyReturnBtn = document.getElementById('lobbyReturnBtn');
+const importBtn = document.getElementById('importBtn');
+const packsBtn = document.getElementById('packsBtn');
+const settingsBtn = document.getElementById('settingsBtn');
 const camBtn = document.getElementById('camBtn');
-const lightsBtn = document.getElementById('lightsBtn');
 const soundBtn = document.getElementById('soundBtn');
 
-const packsBtn = document.getElementById('packsBtn');
 const packsModal = document.getElementById('packsModal');
 const closePacksBtn = document.getElementById('closePacksBtn');
 const forestPackMeta = document.getElementById('forestPackMeta');
@@ -50,14 +76,21 @@ const forestDownloadBtn = document.getElementById('forestDownloadBtn');
 const forestDeleteBtn = document.getElementById('forestDeleteBtn');
 const packStorageInfo = document.getElementById('packStorageInfo');
 
-const settingsBtn = document.getElementById('settingsBtn');
+const importModal = document.getElementById('importModal');
+const closeImportBtn = document.getElementById('closeImportBtn');
+const importSlotSelect = document.getElementById('importSlotSelect');
+const importSizeInput = document.getElementById('importSizeInput');
+const pickGlbBtn = document.getElementById('pickGlbBtn');
+const glbFileInput = document.getElementById('glbFileInput');
+const customModelsList = document.getElementById('customModelsList');
+
 const settingsModal = document.getElementById('settingsModal');
 const closeSettingsBtn = document.getElementById('closeSettingsBtn');
 const gfxButtons = Array.from(document.querySelectorAll('.gfx-btn'));
 
 const sound = new SoundEngine();
 let toastTimer = null;
-function showToast(msg, ms = 2200) {
+function showToast(msg, ms = 2400) {
   toastBanner.textContent = msg;
   toastBanner.classList.remove('hidden');
   clearTimeout(toastTimer);
@@ -66,16 +99,16 @@ function showToast(msg, ms = 2200) {
 
 const hudEditor = initHudEditor({ onToast: showToast });
 
-// Three.js Scene & Renderer
+// Three.js Scene — Prehistoric Golden-Hour Atmosphere
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9ec5ab);
-scene.fog = new THREE.FogExp2(0x9ec5ab, 0.0045);
+scene.background = new THREE.Color(0x88b39a);
+scene.fog = new THREE.FogExp2(0x88b39a, 0.005);
 
 const camera = new THREE.PerspectiveCamera(
-  62,
+  58,
   window.innerWidth / window.innerHeight,
   0.2,
-  450
+  480
 );
 const renderer = new THREE.WebGLRenderer({
   antialias: false,
@@ -84,44 +117,37 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.06;
 container.appendChild(renderer.domElement);
 
 // Lighting
-const hemiLight = new THREE.HemisphereLight(0xeef6ff, 0x3b4d3a, 1.05);
+const hemiLight = new THREE.HemisphereLight(0xfff1d6, 0x263829, 1.15);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff1d6, 2.0);
-sunLight.position.set(45, 70, 35);
-sunLight.shadow.camera.left = -60;
-sunLight.shadow.camera.right = 60;
-sunLight.shadow.camera.top = 60;
-sunLight.shadow.camera.bottom = -60;
+const sunLight = new THREE.DirectionalLight(0xffe7b8, 2.2);
+sunLight.position.set(42, 68, 34);
+sunLight.shadow.camera.left = -55;
+sunLight.shadow.camera.right = 55;
+sunLight.shadow.camera.top = 55;
+sunLight.shadow.camera.bottom = -55;
 sunLight.shadow.camera.near = 5;
 sunLight.shadow.camera.far = 180;
 scene.add(sunLight);
 
-// Ground Plane (always visible even before Forest Pack downloads)
-const groundGeo = new THREE.PlaneGeometry(500, 500);
-const groundMat = new THREE.MeshStandardMaterial({
-  color: 0x3c5238,
-  roughness: 0.95,
-  metalness: 0.02,
-});
-const ground = new THREE.Mesh(groundGeo, groundMat);
-ground.rotation.x = -Math.PI / 2;
-ground.receiveShadow = true;
-scene.add(ground);
+// Subtle campfire glow light in the Lobby clearing
+const fireLight = new THREE.PointLight(0xff9f3b, 6.5, 16);
+fireLight.position.set(-2.6, 1.2, 10.2);
+scene.add(fireLight);
 
-// Subtle Dirt Road Strip (base reference until Forest Road Map Pack is loaded)
-const roadMesh = new THREE.Mesh(
-  new THREE.PlaneGeometry(10, 360),
-  new THREE.MeshStandardMaterial({ color: 0x5d4b37, roughness: 0.98 })
+// Safety fallback base ground (sits underneath everything)
+const baseGround = new THREE.Mesh(
+  new THREE.PlaneGeometry(520, 520),
+  new THREE.MeshStandardMaterial({ color: 0x324730, roughness: 0.96, side: THREE.DoubleSide })
 );
-roadMesh.rotation.x = -Math.PI / 2;
-roadMesh.position.y = 0.03;
-roadMesh.receiveShadow = true;
-scene.add(roadMesh);
+baseGround.rotation.x = -Math.PI / 2;
+baseGround.position.y = 0;
+baseGround.receiveShadow = true;
+scene.add(baseGround);
 
 // Graphics Presets
 let currentGfx = localStorage.getItem(GFX_STORAGE_KEY) || 'medium';
@@ -129,7 +155,6 @@ function applyGraphicsPreset(preset) {
   currentGfx = preset;
   localStorage.setItem(GFX_STORAGE_KEY, preset);
   const dpr = window.devicePixelRatio || 1;
-
   if (preset === 'low') {
     renderer.setPixelRatio(Math.min(dpr, 0.75));
     renderer.shadowMap.enabled = false;
@@ -157,42 +182,138 @@ function applyGraphicsPreset(preset) {
 }
 applyGraphicsPreset(currentGfx);
 
-// Offline GLTF + Draco Loader
+// Memory Cleanup Helper (prevents GPU RAM leaks when swapping/deleting models)
+function disposeObject3D(group) {
+  group.traverse((child) => {
+    if (child.isMesh) {
+      if (child.geometry) child.geometry.dispose();
+      const mats = Array.isArray(child.material) ? child.material : [child.material];
+      for (const m of mats) {
+        if (!m) continue;
+        for (const key of Object.keys(m)) {
+          if (m[key] && m[key].isTexture) m[key].dispose();
+        }
+        m.dispose();
+      }
+    }
+  });
+  group.clear();
+}
+
+// Single Reusable Offline GLTF + Draco Loader
 const gltfLoader = new GLTFLoader();
 const dracoLoader = new DRACOLoader();
 dracoLoader.setDecoderPath('./vendor/three/jsm/libs/draco/');
 gltfLoader.setDRACOLoader(dracoLoader);
 
-// Articulated Default Player (no T-pose!)
-function createArticulatedPlayer() {
-  const root = new THREE.Group();
+// World Groups
+const forestGroup = new THREE.Group();
+const cabinGroup = new THREE.Group();
+const propsGroup = new THREE.Group();
+const customCharGroup = new THREE.Group();
+scene.add(forestGroup, cabinGroup, propsGroup);
+
+const CABIN_XZ = { x: -12, z: -2 };
+cabinGroup.position.set(CABIN_XZ.x, 0, CABIN_XZ.z);
+
+// Exact Ground Height Raycaster (single source of truth for Player, Cabin & Props!)
+const groundRaycaster = new THREE.Raycaster();
+const rayOrigin = new THREE.Vector3();
+const rayDown = new THREE.Vector3(0, -1, 0);
+let forestLoaded = false;
+
+function getGroundY(x, z) {
+  rayOrigin.set(x, 120, z);
+  groundRaycaster.set(rayOrigin, rayDown);
+
+  if (forestLoaded && forestGroup.children.length > 0) {
+    const hits = groundRaycaster.intersectObject(forestGroup, true);
+    if (hits.length > 0) {
+      return hits[0].point.y;
+    }
+  }
+  const baseHits = groundRaycaster.intersectObject(baseGround, false);
+  return baseHits.length > 0 ? baseHits[0].point.y : 0;
+}
+
+function normalizeModelScale(obj, targetSize) {
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = new THREE.Vector3();
+  box.getSize(size);
+  const maxDim = Math.max(size.x, size.y, size.z) || 1;
+  obj.scale.setScalar(targetSize / maxDim);
+  const scaledBox = new THREE.Box3().setFromObject(obj);
+  const center = new THREE.Vector3();
+  scaledBox.getCenter(center);
+  obj.position.x -= center.x;
+  obj.position.z -= center.z;
+  obj.position.y -= scaledBox.min.y;
+}
+
+// Re-snap Cabin + Player + Props to the REAL terrain height!
+function snapWorldToTerrain() {
+  // Sample cabin center + 4 corners so it never floats on slopes
+  const r = 4.5;
+  const cx = CABIN_XZ.x;
+  const cz = CABIN_XZ.z;
+  const samples = [
+    getGroundY(cx, cz),
+    getGroundY(cx + r, cz + r),
+    getGroundY(cx - r, cz + r),
+    getGroundY(cx + r, cz - r),
+    getGroundY(cx - r, cz - r),
+  ];
+  const minH = Math.min(...samples);
+  cabinGroup.position.set(cx, minH, cz);
+
+  // Snap player to exact terrain height at current XZ
+  const py = getGroundY(playerRoot.position.x, playerRoot.position.z);
+  playerRoot.position.y = py;
+  lobbyRing.position.set(playerRoot.position.x, py + 0.04, playerRoot.position.z);
+  fireLight.position.set(playerRoot.position.x - 2.6, py + 1.2, playerRoot.position.z - 1.8);
+
+  // Snap all custom imported props
+  for (const child of propsGroup.children) {
+    child.position.y = getGroundY(child.position.x, child.position.z);
+  }
+}
+
+// Articulated Default Player (no T-pose)
+function createDefaultPlayer() {
   const body = new THREE.Group();
-  root.add(body);
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xe3b494, roughness: 0.65 });
+  const jacketMat = new THREE.MeshStandardMaterial({ color: 0x224a36, roughness: 0.78 });
+  const accentMat = new THREE.MeshStandardMaterial({ color: 0xf5b942, roughness: 0.5 });
+  const pantMat = new THREE.MeshStandardMaterial({ color: 0x222830, roughness: 0.9 });
 
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xe2b494, roughness: 0.7 });
-  const shirtMat = new THREE.MeshStandardMaterial({ color: 0x2f6d4a, roughness: 0.85 });
-  const pantMat = new THREE.MeshStandardMaterial({ color: 0x2b333d, roughness: 0.9 });
-
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.78, 0.32), shirtMat);
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.78, 0.34), jacketMat);
   torso.position.y = 1.15;
   torso.castShadow = true;
   body.add(torso);
+
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.18, 0.36), accentMat);
+  belt.position.y = 0.94;
+  body.add(belt);
 
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.38), skinMat);
   head.position.y = 1.78;
   head.castShadow = true;
   body.add(head);
 
+  const hair = new THREE.Mesh(new THREE.BoxGeometry(0.41, 0.14, 0.41), pantMat);
+  hair.position.y = 1.97;
+  body.add(hair);
+
   const leftArmPivot = new THREE.Group();
   leftArmPivot.position.set(-0.42, 1.48, 0);
-  const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.65, 0.2), skinMat);
+  const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.64, 0.2), skinMat);
   leftArm.position.y = -0.3;
   leftArmPivot.add(leftArm);
   body.add(leftArmPivot);
 
   const rightArmPivot = new THREE.Group();
   rightArmPivot.position.set(0.42, 1.48, 0);
-  const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.65, 0.2), skinMat);
+  const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.64, 0.2), skinMat);
   rightArm.position.y = -0.3;
   rightArmPivot.add(rightArm);
   body.add(rightArmPivot);
@@ -211,148 +332,104 @@ function createArticulatedPlayer() {
   rightLegPivot.add(rightLeg);
   body.add(rightLegPivot);
 
-  return {
-    root,
-    body,
-    leftArmPivot,
-    rightArmPivot,
-    leftLegPivot,
-    rightLegPivot,
-  };
+  return { body, leftArmPivot, rightArmPivot, leftLegPivot, rightLegPivot };
 }
 
-const playerRig = createArticulatedPlayer();
-playerRig.root.position.set(0, 0, 12);
-scene.add(playerRig.root);
+const playerRoot = new THREE.Group();
+playerRoot.position.set(0, 0, 12);
+const defaultRig = createDefaultPlayer();
+playerRoot.add(defaultRig.body);
+playerRoot.add(customCharGroup);
+scene.add(playerRoot);
 
-// World Containers
-const cabinGroup = new THREE.Group();
-const jeepGroup = new THREE.Group();
-const forestGroup = new THREE.Group();
-scene.add(cabinGroup, jeepGroup, forestGroup);
+// Lobby Ring under player
+const lobbyRing = new THREE.Mesh(
+  new THREE.RingGeometry(1.05, 1.28, 36),
+  new THREE.MeshBasicMaterial({ color: 0xf5b942, side: THREE.DoubleSide })
+);
+lobbyRing.rotation.x = -Math.PI / 2;
+lobbyRing.position.set(0, 0.04, 12);
+scene.add(lobbyRing);
 
-jeepGroup.position.set(4.5, 0, 6);
-cabinGroup.position.set(-14, 0, -4);
-
-// Headlights for Jeep
-const headLightL = new THREE.SpotLight(0xfff4cc, 0, 48, Math.PI / 5, 0.45, 1.2);
-headLightL.position.set(-0.6, 1.1, 1.8);
-headLightL.target.position.set(-0.6, 0.2, 22);
-jeepGroup.add(headLightL, headLightL.target);
-
-const headLightR = new THREE.SpotLight(0xfff4cc, 0, 48, Math.PI / 5, 0.45, 1.2);
-headLightR.position.set(0.6, 1.1, 1.8);
-headLightR.target.position.set(0.6, 0.2, 22);
-jeepGroup.add(headLightR, headLightR.target);
-
-// Helper to normalize & ground a loaded GLB
-function fitModelToGround(obj, targetSize, centerOnXZ = true) {
-  const box = new THREE.Box3().setFromObject(obj);
-  const size = new THREE.Vector3();
-  const center = new THREE.Vector3();
-  box.getSize(size);
-  box.getCenter(center);
-  const maxDim = Math.max(size.x, size.y, size.z) || 1;
-  const scale = targetSize / maxDim;
-  obj.scale.setScalar(scale);
-
-  const scaledBox = new THREE.Box3().setFromObject(obj);
-  const scaledCenter = new THREE.Vector3();
-  scaledBox.getCenter(scaledCenter);
-  obj.position.y -= scaledBox.min.y;
-  if (centerOnXZ) {
-    obj.position.x -= scaledCenter.x;
-    obj.position.z -= scaledCenter.z;
-  }
+// Load Built-in Cabin (offline inside APK)
+let enteredLobby = false;
+function enterLobby() {
+  if (enteredLobby) return;
+  enteredLobby = true;
+  loadBarFill.style.width = '100%';
+  loadPercent.textContent = '100%';
+  loadingStatus.textContent = 'Welcome to PRIMALX!';
+  setTimeout(() => {
+    splashScreen.classList.add('hidden');
+    lobbyOverlay.classList.remove('hidden');
+    refreshForestPackUI();
+    renderCustomModelsList();
+  }, 450);
 }
+setTimeout(enterLobby, 4500);
 
-// Base Pack Loading (offline inside APK!)
-const progressMap = { cabin: 0, jeep: 0 };
-function updateBaseProgress() {
-  const pct = Math.round(((progressMap.cabin + progressMap.jeep) / 2) * 100);
-  loadBarFill.style.width = `${pct}%`;
-  loadPercent.textContent = `${pct}%`;
-  if (pct >= 100) {
-    loadingStatus.textContent = 'Base Pack ready! Tap PLAY GAME';
-  }
-}
-
-function loadLocalGLB(key, url, onSuccess) {
+function loadBuiltInCabin() {
+  loadingStatus.textContent = 'Loading Base Camp Cabin...';
   gltfLoader.load(
-    url,
+    './assets/models/cabin.glb',
     (gltf) => {
-      progressMap[key] = 1;
-      updateBaseProgress();
-      onSuccess(gltf);
+      disposeObject3D(cabinGroup);
+      const model = gltf.scene;
+      normalizeModelScale(model, 13);
+      model.traverse((c) => {
+        if (c.isMesh) {
+          c.castShadow = true;
+          c.receiveShadow = true;
+        }
+      });
+      cabinGroup.add(model);
+      snapWorldToTerrain();
+      enterLobby();
     },
     (xhr) => {
       if (xhr.total > 0) {
-        progressMap[key] = Math.min(1, xhr.loaded / xhr.total);
-        updateBaseProgress();
+        const pct = Math.min(95, Math.round((xhr.loaded / xhr.total) * 100));
+        loadBarFill.style.width = `${pct}%`;
+        loadPercent.textContent = `${pct}%`;
       }
     },
-    (err) => {
-      progressMap[key] = 1;
-      updateBaseProgress();
-      loadingStatus.textContent = `Loaded with warning (${key})`;
-      console.warn(`Failed loading ${url}:`, err);
+    () => {
+      enterLobby();
     }
   );
 }
+loadBuiltInCabin();
 
-loadLocalGLB('cabin', './assets/models/cabin.glb', (gltf) => {
-  const model = gltf.scene;
-  fitModelToGround(model, 13, true);
-  model.traverse((c) => {
-    if (c.isMesh) {
-      c.castShadow = true;
-      c.receiveShadow = true;
-    }
-  });
-  cabinGroup.add(model);
-});
-
-loadLocalGLB('jeep', './assets/models/jeep.glb', (gltf) => {
-  const model = gltf.scene;
-  fitModelToGround(model, 4.4, true);
-  // Orient jeep headlights forward (+Z)
-  let headObj = null;
-  model.traverse((c) => {
-    if (c.isMesh) {
-      c.castShadow = true;
-      c.receiveShadow = true;
-    }
-    if (!headObj && c.name && /headlight/i.test(c.name)) headObj = c;
-  });
-  if (headObj) {
-    model.updateMatrixWorld(true);
-    const p = new THREE.Vector3();
-    headObj.getWorldPosition(p);
-    if (p.z < 0) model.rotation.y = Math.PI;
-  }
-  jeepGroup.add(model);
-});
-
-// Forest Road Map Pack Mounting (from IndexedDB or local web folder)
-let forestLoaded = false;
+// Forest Terrain Mounting with DoubleSide + Exact Ground Snapping
 function mountForestFromBuffer(arrayBuffer) {
   return new Promise((resolve, reject) => {
     gltfLoader.parse(
       arrayBuffer,
       '',
       (gltf) => {
-        forestGroup.clear();
+        disposeObject3D(forestGroup);
         const model = gltf.scene;
-        fitModelToGround(model, 160, true);
+        normalizeModelScale(model, 180);
         model.traverse((c) => {
           if (c.isMesh) {
             c.receiveShadow = true;
             c.castShadow = false;
+            // Ensure downward raycasts always hit terrain faces
+            if (c.material) {
+              const mats = Array.isArray(c.material) ? c.material : [c.material];
+              mats.forEach((m) => { if (m) m.side = THREE.DoubleSide; });
+            }
           }
         });
         forestGroup.add(model);
-        roadMesh.visible = false;
         forestLoaded = true;
+        forestGroup.updateMatrixWorld(true);
+        // Align forest terrain so player spawn (0, 12) sits cleanly near y=0
+        const spawnHitY = getGroundY(0, 12);
+        forestGroup.position.y -= spawnHitY;
+        forestGroup.updateMatrixWorld(true);
+        snapWorldToTerrain();
+        lobbyEnvLabel.textContent = 'LVL 1 · FOREST ROAD';
         resolve(true);
       },
       (err) => reject(err)
@@ -360,6 +437,7 @@ function mountForestFromBuffer(arrayBuffer) {
   });
 }
 
+// Forest Pack UI & Downloader
 async function refreshForestPackUI() {
   try {
     const cached = await getPackBlob(FOREST_PACK_KEY);
@@ -369,132 +447,302 @@ async function refreshForestPackUI() {
       forestPackBar.style.width = '100%';
       forestDownloadBtn.textContent = forestLoaded ? 'LOADED' : 'LOAD MAP';
       forestDeleteBtn.classList.remove('hidden');
+      packsDot.classList.add('hidden');
+      lobbyMapTitle.textContent = forestLoaded
+        ? 'Forest Road (Active)'
+        : 'Forest Road (Ready)';
+      lobbyMapSub.textContent = `${mb} MB · Offline ready`;
+      lobbyDownloadBtn.textContent = forestLoaded ? 'MAP INSTALLED' : 'ACTIVATE MAP';
     } else {
-      forestPackMeta.textContent = '~85.4 MB · Tap Download (saves offline)';
+      forestPackMeta.textContent = '~85.4 MB · Tap Download';
       forestPackBar.style.width = '0%';
       forestDownloadBtn.textContent = 'DOWNLOAD';
       forestDeleteBtn.classList.add('hidden');
+      packsDot.classList.remove('hidden');
+      lobbyMapTitle.textContent = 'Base Camp (Cabin)';
+      lobbyMapSub.textContent = 'Forest Road · 85.4 MB pack';
+      lobbyDownloadBtn.textContent = 'DOWNLOAD FOREST MAP';
     }
     if (navigator.storage && navigator.storage.estimate) {
       const est = await navigator.storage.estimate();
       const usedMB = ((est.usage || 0) / (1024 * 1024)).toFixed(1);
       packStorageInfo.textContent = `App storage used: ${usedMB} MB`;
     }
-  } catch (e) {
-    console.warn('Storage UI check error:', e);
-  }
+  } catch {}
 }
 
-async function tryAutoLoadForestPack() {
-  try {
-    const cached = await getPackBlob(FOREST_PACK_KEY);
-    if (cached) {
-      const buf = await cached.arrayBuffer();
-      await mountForestFromBuffer(buf);
-      showToast('Forest Road Map loaded from offline storage');
-      refreshForestPackUI();
-    }
-  } catch (e) {
-    console.warn('Auto forest load skipped:', e);
-  }
-}
-tryAutoLoadForestPack();
-refreshForestPackUI();
-
-forestDownloadBtn.addEventListener('click', async () => {
+async function triggerForestDownload() {
   try {
     const cached = await getPackBlob(FOREST_PACK_KEY);
     if (cached && !forestLoaded) {
-      forestDownloadBtn.textContent = 'LOADING...';
       const buf = await cached.arrayBuffer();
       await mountForestFromBuffer(buf);
-      showToast('Forest Road Map activated!');
+      showToast('Forest Road snapped to ground!');
       refreshForestPackUI();
       return;
     }
     if (cached && forestLoaded) {
-      showToast('Forest Road Map is already active');
+      showToast('Forest Road is already active');
       return;
     }
-
     forestDownloadBtn.disabled = true;
-    forestDownloadBtn.textContent = '0%';
+    lobbyDownloadBtn.disabled = true;
     const blob = await downloadPackWithProgress(
       FOREST_PACK_URL,
       FOREST_PACK_KEY,
       (received, total) => {
         const recMB = (received / (1024 * 1024)).toFixed(1);
-        const totMB = total > 0 ? (total / (1024 * 1024)).toFixed(1) : '?';
+        const totMB = total > 0 ? (total / (1024 * 1024)).toFixed(1) : '85.4';
         const pct = total > 0 ? Math.min(100, Math.round((received / total) * 100)) : 50;
         forestPackBar.style.width = `${pct}%`;
         forestPackMeta.textContent = `Downloading ${recMB} / ${totMB} MB...`;
         forestDownloadBtn.textContent = `${pct}%`;
+        lobbyDownloadBtn.textContent = `DOWNLOADING ${pct}%`;
       }
     );
-    forestPackMeta.textContent = 'Loading 3D map into scene...';
     const buf = await blob.arrayBuffer();
     await mountForestFromBuffer(buf);
-    showToast('Forest Road Map downloaded & saved!');
-  } catch (err) {
-    forestPackMeta.textContent = 'Download failed (push forest_road.glb to packs/ first)';
-    showToast('Map download failed — check internet/GitHub packs');
-    console.error(err);
+    showToast('Forest Road downloaded & grounded!');
+  } catch {
+    showToast('Download failed — check internet');
   } finally {
     forestDownloadBtn.disabled = false;
+    lobbyDownloadBtn.disabled = false;
     refreshForestPackUI();
   }
-});
+}
 
+forestDownloadBtn.addEventListener('click', triggerForestDownload);
+lobbyDownloadBtn.addEventListener('click', triggerForestDownload);
 forestDeleteBtn.addEventListener('click', async () => {
   await deletePackBlob(FOREST_PACK_KEY);
-  forestGroup.clear();
-  roadMesh.visible = true;
+  disposeObject3D(forestGroup);
   forestLoaded = false;
-  showToast('Forest Road Map removed from storage');
+  lobbyEnvLabel.textContent = 'LVL 1 · BASE CAMP';
+  snapWorldToTerrain();
+  showToast('Forest Road removed');
   refreshForestPackUI();
 });
 
-// Game State
+// Auto-load cached Forest Map
+(async () => {
+  try {
+    const cached = await getPackBlob(FOREST_PACK_KEY);
+    if (cached) {
+      const buf = await cached.arrayBuffer();
+      await mountForestFromBuffer(buf);
+      refreshForestPackUI();
+    }
+  } catch {}
+})();
+
+// ===========================================================
+// IN-APP CUSTOM .GLB MODEL UPLOADER (IndexedDB + Ground Snap)
+// ===========================================================
+function loadCustomMeta() {
+  try { return JSON.parse(localStorage.getItem(CUSTOM_MODELS_META_KEY) || '[]'); }
+  catch { return []; }
+}
+function saveCustomMeta(list) {
+  localStorage.setItem(CUSTOM_MODELS_META_KEY, JSON.stringify(list));
+}
+
+function mountCustomModelBuffer(arrayBuffer, entry) {
+  return new Promise((resolve, reject) => {
+    gltfLoader.parse(
+      arrayBuffer,
+      '',
+      (gltf) => {
+        const model = gltf.scene;
+        const size = Number(entry.size) || 6;
+        normalizeModelScale(model, size);
+        model.traverse((c) => {
+          if (c.isMesh) {
+            c.castShadow = entry.slot !== 'forest';
+            c.receiveShadow = true;
+          }
+        });
+
+        if (entry.slot === 'forest') {
+          disposeObject3D(forestGroup);
+          model.traverse((c) => {
+            if (c.isMesh && c.material) {
+              const mats = Array.isArray(c.material) ? c.material : [c.material];
+              mats.forEach((m) => { if (m) m.side = THREE.DoubleSide; });
+            }
+          });
+          forestGroup.add(model);
+          forestLoaded = true;
+          forestGroup.updateMatrixWorld(true);
+          const yOff = getGroundY(0, 12);
+          forestGroup.position.y -= yOff;
+          snapWorldToTerrain();
+        } else if (entry.slot === 'cabin') {
+          disposeObject3D(cabinGroup);
+          cabinGroup.add(model);
+          snapWorldToTerrain();
+        } else if (entry.slot === 'character') {
+          disposeObject3D(customCharGroup);
+          defaultRig.body.visible = false;
+          customCharGroup.add(model);
+        } else {
+          const wrap = new THREE.Group();
+          wrap.userData.customId = entry.id;
+          wrap.add(model);
+          const spawnX = playerRoot.position.x + Math.sin(playerRoot.rotation.y) * 5;
+          const spawnZ = playerRoot.position.z + Math.cos(playerRoot.rotation.y) * 5;
+          wrap.position.set(spawnX, getGroundY(spawnX, spawnZ), spawnZ);
+          propsGroup.add(wrap);
+        }
+        resolve(true);
+      },
+      (err) => reject(err)
+    );
+  });
+}
+
+function renderCustomModelsList() {
+  const list = loadCustomMeta();
+  customModelsList.innerHTML = '';
+  if (list.length === 0) {
+    customModelsList.innerHTML = '<div class="storage-note">No custom models imported yet.</div>';
+    return;
+  }
+  for (const item of list) {
+    const row = document.createElement('div');
+    row.className = 'pack-item';
+    row.innerHTML = `
+      <div>
+        <div class="pack-name">${item.name}</div>
+        <div class="pack-meta">${item.slot.toUpperCase()} · ${item.size}m</div>
+      </div>
+      <button class="panel-btn danger" type="button">DEL</button>
+    `;
+    row.querySelector('button').addEventListener('click', async () => {
+      await deletePackBlob(`custom_${item.id}`);
+      const updated = loadCustomMeta().filter((x) => x.id !== item.id);
+      saveCustomMeta(updated);
+      if (item.slot === 'character') {
+        disposeObject3D(customCharGroup);
+        defaultRig.body.visible = true;
+      } else if (item.slot === 'prop') {
+        const target = propsGroup.children.find((c) => c.userData.customId === item.id);
+        if (target) {
+          disposeObject3D(target);
+          propsGroup.remove(target);
+        }
+      }
+      renderCustomModelsList();
+      showToast('Custom model deleted');
+    });
+    customModelsList.appendChild(row);
+  }
+}
+
+pickGlbBtn.addEventListener('click', () => glbFileInput.click());
+glbFileInput.addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  try {
+    const entry = {
+      id: Date.now().toString(36),
+      name: file.name,
+      slot: importSlotSelect.value,
+      size: Number(importSizeInput.value) || 6,
+    };
+    const buf = await file.arrayBuffer();
+    await mountCustomModelBuffer(buf, entry);
+    await savePackBlob(`custom_${entry.id}`, new Blob([buf], { type: 'model/gltf-binary' }));
+    const meta = loadCustomMeta();
+    meta.push(entry);
+    saveCustomMeta(meta);
+    renderCustomModelsList();
+    showToast(`Imported & grounded: ${file.name}`);
+  } catch (err) {
+    showToast('Failed to load .GLB file');
+    console.error(err);
+  } finally {
+    glbFileInput.value = '';
+  }
+});
+
+// Restore saved custom models on launch
+(async () => {
+  for (const entry of loadCustomMeta()) {
+    try {
+      const blob = await getPackBlob(`custom_${entry.id}`);
+      if (blob) {
+        await mountCustomModelBuffer(await blob.arrayBuffer(), entry);
+      }
+    } catch {}
+  }
+})();
+
+// Game State & Controls
 const state = {
-  started: false,
+  mode: 'lobby',
   isRunning: false,
   isSitting: false,
-  isDriving: false,
-  isJumping: false,
+  isGrounded: true,
   velY: 0,
-  speed: 0,
-  camYaw: Math.PI,
-  camPitch: 0.28,
+  camYaw: 0.45,
+  camPitch: 0.24,
   camMode: 0,
-  lightsOn: false,
   soundOn: true,
   joyX: 0,
   joyY: 0,
   walkPhase: 0,
-  stamina: 100,
+  lobbyTime: 0,
 };
 
-// Always start cleanly & show HUD immediately
-startBtn.addEventListener('click', () => {
-  state.started = true;
-  startOverlay.classList.add('hidden');
+function goToGame() {
+  state.mode = 'playing';
+  lobbyOverlay.classList.add('hidden');
+  lobbyRing.visible = false;
   hud.classList.remove('hidden');
   sound.resume();
-  showToast('Ready! Use Joystick + action buttons');
-});
+  try {
+    if (document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+    if (screen.orientation && screen.orientation.lock) {
+      screen.orientation.lock('landscape').catch(() => {});
+    }
+  } catch {}
+}
 
-openPacksLobbyBtn.addEventListener('click', () => {
+function goToLobby() {
+  state.mode = 'lobby';
+  state.isRunning = false;
+  state.isSitting = false;
+  hud.classList.add('hidden');
+  lobbyRing.visible = true;
+  lobbyOverlay.classList.remove('hidden');
+  snapWorldToTerrain();
   refreshForestPackUI();
-  packsModal.classList.remove('hidden');
-});
-packsBtn.addEventListener('click', () => {
-  refreshForestPackUI();
-  packsModal.classList.remove('hidden');
-});
+}
+
+startBtn.addEventListener('click', goToGame);
+lobbyReturnBtn.addEventListener('click', goToLobby);
+
+lobbyPacksBtn.addEventListener('click', () => { refreshForestPackUI(); packsModal.classList.remove('hidden'); });
+packsBtn.addEventListener('click', () => { refreshForestPackUI(); packsModal.classList.remove('hidden'); });
+lobbyStorageBtn.addEventListener('click', () => { refreshForestPackUI(); packsModal.classList.remove('hidden'); });
 closePacksBtn.addEventListener('click', () => packsModal.classList.add('hidden'));
 
+lobbyImportBtn.addEventListener('click', () => { renderCustomModelsList(); importModal.classList.remove('hidden'); });
+importBtn.addEventListener('click', () => { renderCustomModelsList(); importModal.classList.remove('hidden'); });
+closeImportBtn.addEventListener('click', () => importModal.classList.add('hidden'));
+
+lobbyGfxBtn.addEventListener('click', () => settingsModal.classList.remove('hidden'));
 settingsBtn.addEventListener('click', () => settingsModal.classList.remove('hidden'));
 closeSettingsBtn.addEventListener('click', () => settingsModal.classList.add('hidden'));
+
+lobbyHudBtn.addEventListener('click', () => {
+  goToGame();
+  document.getElementById('hudEditBtn').click();
+});
+
 gfxButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
     applyGraphicsPreset(btn.dataset.gfx);
@@ -502,9 +750,8 @@ gfxButtons.forEach((btn) => {
   });
 });
 
-// Action Buttons
 btnRun.addEventListener('click', () => {
-  if (hudEditor.isEditing() || state.isDriving) return;
+  if (hudEditor.isEditing()) return;
   state.isRunning = !state.isRunning;
   state.isSitting = false;
   btnRun.classList.toggle('active', state.isRunning);
@@ -512,7 +759,7 @@ btnRun.addEventListener('click', () => {
 });
 
 btnSit.addEventListener('click', () => {
-  if (hudEditor.isEditing() || state.isDriving) return;
+  if (hudEditor.isEditing()) return;
   state.isSitting = !state.isSitting;
   state.isRunning = false;
   btnSit.classList.toggle('active', state.isSitting);
@@ -520,44 +767,12 @@ btnSit.addEventListener('click', () => {
 });
 
 btnJump.addEventListener('click', () => {
-  if (hudEditor.isEditing() || state.isDriving || state.isJumping) return;
-  state.isJumping = true;
+  if (hudEditor.isEditing() || !state.isGrounded) return;
+  state.isGrounded = false;
   state.isSitting = false;
   btnSit.classList.remove('active');
-  state.velY = 7.6;
-});
-
-btnDrive.addEventListener('click', () => {
-  if (hudEditor.isEditing()) return;
-  if (state.isDriving) {
-    state.isDriving = false;
-    playerRig.root.visible = true;
-    playerRig.root.position.set(
-      jeepGroup.position.x + Math.cos(jeepGroup.rotation.y) * 2.6,
-      0,
-      jeepGroup.position.z - Math.sin(jeepGroup.rotation.y) * 2.6
-    );
-    btnDrive.textContent = 'DRIVE';
-    btnDrive.classList.remove('active');
-    speedLabel.classList.add('hidden');
-    showToast('Exited Jeep');
-  } else {
-    const dist = playerRig.root.position.distanceTo(jeepGroup.position);
-    if (dist > 8.5) {
-      showToast('Go closer to the Jeep to drive!');
-      return;
-    }
-    state.isDriving = true;
-    state.isSitting = false;
-    state.isRunning = false;
-    btnSit.classList.remove('active');
-    btnRun.classList.remove('active');
-    playerRig.root.visible = false;
-    btnDrive.textContent = 'EXIT';
-    btnDrive.classList.add('active');
-    speedLabel.classList.remove('hidden');
-    showToast('Driving 4x4 Jeep');
-  }
+  // Realistic Earth jump velocity (~1.3m height under 9.81 m/s^2 gravity)
+  state.velY = 5.1;
 });
 
 camBtn.addEventListener('click', () => {
@@ -565,22 +780,15 @@ camBtn.addEventListener('click', () => {
   showToast(['Chase Cam', 'Wide Cam', 'Close Cam'][state.camMode]);
 });
 
-lightsBtn.addEventListener('click', () => {
-  state.lightsOn = !state.lightsOn;
-  const power = state.lightsOn ? 85 : 0;
-  headLightL.intensity = power;
-  headLightR.intensity = power;
-  lightsBtn.classList.toggle('accent', state.lightsOn);
-  showToast(state.lightsOn ? 'Headlights ON' : 'Headlights OFF');
-});
-
-soundBtn.addEventListener('click', () => {
+function toggleSound() {
   state.soundOn = !state.soundOn;
   sound.setMuted(!state.soundOn);
   showToast(state.soundOn ? 'Sound ON' : 'Sound MUTED');
-});
+}
+soundBtn.addEventListener('click', toggleSound);
+lobbySoundBtn.addEventListener('click', toggleSound);
 
-// Virtual Joystick
+// Joystick
 let joyPointerId = null;
 function updateJoystick(clientX, clientY) {
   const rect = joystickZone.getBoundingClientRect();
@@ -598,7 +806,6 @@ function updateJoystick(clientX, clientY) {
   state.joyX = dx / maxR;
   state.joyY = dy / maxR;
 }
-
 joystickZone.addEventListener('pointerdown', (e) => {
   if (hudEditor.isEditing()) return;
   joyPointerId = e.pointerId;
@@ -619,12 +826,13 @@ function resetJoystick(e) {
 joystickZone.addEventListener('pointerup', resetJoystick);
 joystickZone.addEventListener('pointercancel', resetJoystick);
 
-// Right-Side Touch Look Swipe
+// Swipe Rotate / Camera Look
 let lookPointerId = null;
 let lastLookX = 0;
 let lastLookY = 0;
 renderer.domElement.addEventListener('pointerdown', (e) => {
-  if (hudEditor.isEditing() || e.clientX < window.innerWidth * 0.35) return;
+  if (hudEditor.isEditing()) return;
+  if (state.mode === 'playing' && e.clientX < window.innerWidth * 0.35) return;
   lookPointerId = e.pointerId;
   lastLookX = e.clientX;
   lastLookY = e.clientY;
@@ -635,41 +843,34 @@ window.addEventListener('pointermove', (e) => {
   const dy = e.clientY - lastLookY;
   lastLookX = e.clientX;
   lastLookY = e.clientY;
-  state.camYaw -= dx * 0.006;
-  state.camPitch = THREE.MathUtils.clamp(state.camPitch + dy * 0.004, 0.08, 0.85);
+  if (state.mode === 'lobby') {
+    playerRoot.rotation.y += dx * 0.012;
+  } else {
+    state.camYaw -= dx * 0.006;
+    state.camPitch = THREE.MathUtils.clamp(state.camPitch + dy * 0.004, 0.08, 0.85);
+  }
 });
 window.addEventListener('pointerup', (e) => {
   if (e.pointerId === lookPointerId) lookPointerId = null;
 });
 
-// Minimap Draw
 function drawMinimap() {
   const ctx = minimapCtx;
   const w = minimapCanvas.width;
   const h = minimapCanvas.height;
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = '#0e1a12';
+  ctx.fillStyle = '#0e1610';
   ctx.fillRect(0, 0, w, h);
 
-  const px = state.isDriving ? jeepGroup.position.x : playerRig.root.position.x;
-  const pz = state.isDriving ? jeepGroup.position.z : playerRig.root.position.z;
+  const px = playerRoot.position.x;
+  const pz = playerRoot.position.z;
   const scale = 1.4;
-
   const toMap = (x, z) => [w / 2 + (x - px) * scale, h / 2 + (z - pz) * scale];
 
-  // Cabin dot
   const [cx, cz] = toMap(cabinGroup.position.x, cabinGroup.position.z);
   ctx.fillStyle = '#d4a373';
   ctx.fillRect(cx - 4, cz - 4, 8, 8);
 
-  // Jeep dot
-  const [jx, jz] = toMap(jeepGroup.position.x, jeepGroup.position.z);
-  ctx.fillStyle = '#ffd166';
-  ctx.beginPath();
-  ctx.arc(jx, jz, 4, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Player dot (center)
   ctx.fillStyle = '#4ae57d';
   ctx.beginPath();
   ctx.arc(w / 2, h / 2, 4, 0, Math.PI * 2);
@@ -688,36 +889,35 @@ function animate() {
   fpsFrames++;
   fpsAccum += dt;
   if (fpsAccum >= 0.6) {
-    const fps = Math.round(fpsFrames / fpsAccum);
-    fpsLabel.textContent = `${fps} FPS`;
+    fpsLabel.textContent = `${Math.round(fpsFrames / fpsAccum)} FPS`;
     fpsFrames = 0;
     fpsAccum = 0;
   }
 
-  if (state.isDriving) {
-    const throttle = -state.joyY;
-    const steer = -state.joyX;
-    state.speed += throttle * 22 * dt;
-    state.speed *= Math.pow(0.28, dt);
-    state.speed = THREE.MathUtils.clamp(state.speed, -10, 26);
+  // Subtle campfire flicker
+  fireLight.intensity = 5.5 + Math.sin(performance.now() * 0.012) * 1.1;
 
-    if (Math.abs(state.speed) > 0.25) {
-      const dir = state.speed >= 0 ? 1 : -1;
-      jeepGroup.rotation.y += steer * 1.9 * dir * dt;
-    }
+  if (state.mode === 'lobby') {
+    state.lobbyTime += dt;
+    defaultRig.body.position.y = Math.sin(state.lobbyTime * 2.1) * 0.032;
+    defaultRig.leftArmPivot.rotation.x = Math.sin(state.lobbyTime * 1.4) * 0.06;
+    defaultRig.rightArmPivot.rotation.x = -Math.sin(state.lobbyTime * 1.4) * 0.06;
+    defaultRig.leftLegPivot.rotation.x = 0;
+    defaultRig.rightLegPivot.rotation.x = 0;
 
-    jeepGroup.position.x += Math.sin(jeepGroup.rotation.y) * state.speed * dt;
-    jeepGroup.position.z += Math.cos(jeepGroup.rotation.y) * state.speed * dt;
-
-    const kmh = Math.round(Math.abs(state.speed) * 4.2);
-    speedLabel.textContent = `${kmh} km/h · 4x4`;
-    speedBlurOverlay.style.opacity = kmh > 45 ? String(Math.min(0.75, (kmh - 45) / 80)) : '0';
-    statusText.textContent = 'Driving Jeep';
+    const py = getGroundY(playerRoot.position.x, playerRoot.position.z);
+    playerRoot.position.y = py;
+    const desired = new THREE.Vector3(
+      playerRoot.position.x + Math.sin(state.lobbyTime * 0.14) * 0.6 + 0.5,
+      py + 2.1,
+      playerRoot.position.z + 4.3
+    );
+    camera.position.lerp(desired, Math.min(1, dt * 4));
+    camera.lookAt(playerRoot.position.x, py + 1.35, playerRoot.position.z);
   } else {
-    speedBlurOverlay.style.opacity = '0';
     const mag = Math.hypot(state.joyX, state.joyY);
     if (mag > 0.08 && !state.isSitting) {
-      const moveSpeed = state.isRunning ? 10.5 : 5.2;
+      const moveSpeed = state.isRunning ? 8.2 : 4.2;
       const forward = new THREE.Vector3(-Math.sin(state.camYaw), 0, -Math.cos(state.camYaw));
       const right = new THREE.Vector3(Math.cos(state.camYaw), 0, -Math.sin(state.camYaw));
       const moveDir = new THREE.Vector3()
@@ -725,58 +925,66 @@ function animate() {
         .addScaledVector(right, state.joyX)
         .normalize();
 
-      playerRig.root.position.addScaledVector(moveDir, moveSpeed * mag * dt);
-      playerRig.root.rotation.y = Math.atan2(moveDir.x, moveDir.z);
+      playerRoot.position.addScaledVector(moveDir, moveSpeed * mag * dt);
+      playerRoot.rotation.y = Math.atan2(moveDir.x, moveDir.z);
 
-      state.walkPhase += dt * (state.isRunning ? 13 : 8);
-      const swing = Math.sin(state.walkPhase) * (state.isRunning ? 0.75 : 0.45);
-      playerRig.leftArmPivot.rotation.x = swing;
-      playerRig.rightArmPivot.rotation.x = -swing;
-      playerRig.leftLegPivot.rotation.x = -swing;
-      playerRig.rightLegPivot.rotation.x = swing;
-      playerRig.body.position.y = Math.abs(Math.sin(state.walkPhase)) * 0.06;
-      statusText.textContent = state.isRunning ? 'Running' : 'Walking';
+      state.walkPhase += dt * (state.isRunning ? 12 : 7.5);
+      const swing = Math.sin(state.walkPhase) * (state.isRunning ? 0.7 : 0.42);
+      defaultRig.leftArmPivot.rotation.x = swing;
+      defaultRig.rightArmPivot.rotation.x = -swing;
+      defaultRig.leftLegPivot.rotation.x = -swing;
+      defaultRig.rightLegPivot.rotation.x = swing;
+      defaultRig.body.position.y = Math.abs(Math.sin(state.walkPhase)) * 0.05;
+      statusText.textContent = state.isRunning ? 'Running · 9.81 m/s²' : 'Walking · 9.81 m/s²';
     } else if (state.isSitting) {
-      playerRig.leftArmPivot.rotation.x = -0.35;
-      playerRig.rightArmPivot.rotation.x = -0.35;
-      playerRig.leftLegPivot.rotation.x = -1.25;
-      playerRig.rightLegPivot.rotation.x = -1.25;
-      playerRig.body.position.y = -0.45;
+      defaultRig.leftArmPivot.rotation.x = -0.35;
+      defaultRig.rightArmPivot.rotation.x = -0.35;
+      defaultRig.leftLegPivot.rotation.x = -1.25;
+      defaultRig.rightLegPivot.rotation.x = -1.25;
+      defaultRig.body.position.y = -0.45;
       statusText.textContent = 'Sitting';
     } else {
-      playerRig.leftArmPivot.rotation.x *= 0.85;
-      playerRig.rightArmPivot.rotation.x *= 0.85;
-      playerRig.leftLegPivot.rotation.x *= 0.85;
-      playerRig.rightLegPivot.rotation.x *= 0.85;
-      playerRig.body.position.y *= 0.85;
-      statusText.textContent = forestLoaded ? 'Forest Active · Ready' : 'Base Map · Ready';
+      defaultRig.leftArmPivot.rotation.x *= 0.85;
+      defaultRig.rightArmPivot.rotation.x *= 0.85;
+      defaultRig.leftLegPivot.rotation.x *= 0.85;
+      defaultRig.rightLegPivot.rotation.x *= 0.85;
+      defaultRig.body.position.y *= 0.85;
+      statusText.textContent = forestLoaded ? 'Forest Grounded · Ready' : 'Base Camp · Ready';
     }
 
-    // Jump Physics
-    if (state.isJumping) {
-      playerRig.root.position.y += state.velY * dt;
-      state.velY -= 19.6 * dt;
-      if (playerRig.root.position.y <= 0) {
-        playerRig.root.position.y = 0;
+    // Real Earth Gravity & Downward Terrain Raycast!
+    const groundY = getGroundY(playerRoot.position.x, playerRoot.position.z);
+    if (!state.isGrounded || playerRoot.position.y > groundY + 0.05) {
+      state.velY -= EARTH_GRAVITY * dt;
+      playerRoot.position.y += state.velY * dt;
+      if (playerRoot.position.y <= groundY) {
+        playerRoot.position.y = groundY;
         state.velY = 0;
-        state.isJumping = false;
+        state.isGrounded = true;
       }
+    } else {
+      // Smoothly hug terrain slopes
+      playerRoot.position.y = THREE.MathUtils.lerp(
+        playerRoot.position.y,
+        groundY,
+        Math.min(1, dt * 16)
+      );
+      state.velY = 0;
+      state.isGrounded = true;
     }
+
+    const target = playerRoot.position;
+    const dist = state.camMode === 1 ? 13 : state.camMode === 2 ? 5.2 : 8.5;
+    const desired = new THREE.Vector3(
+      target.x + Math.sin(state.camYaw) * dist * Math.cos(state.camPitch),
+      target.y + 3.0 + Math.sin(state.camPitch) * dist * 0.6,
+      target.z + Math.cos(state.camYaw) * dist * Math.cos(state.camPitch)
+    );
+    camera.position.lerp(desired, Math.min(1, dt * 8));
+    camera.lookAt(target.x, target.y + 1.5, target.z);
+    drawMinimap();
   }
 
-  // Camera Follow
-  const target = state.isDriving ? jeepGroup.position : playerRig.root.position;
-  const dist = state.camMode === 1 ? 14 : state.camMode === 2 ? 5.5 : 9;
-  const height = state.camMode === 1 ? 6.5 : 3.2;
-  const desiredCam = new THREE.Vector3(
-    target.x + Math.sin(state.camYaw) * dist * Math.cos(state.camPitch),
-    target.y + height + Math.sin(state.camPitch) * dist * 0.65,
-    target.z + Math.cos(state.camYaw) * dist * Math.cos(state.camPitch)
-  );
-  camera.position.lerp(desiredCam, Math.min(1, dt * 8));
-  camera.lookAt(target.x, target.y + 1.6, target.z);
-
-  if (state.started) drawMinimap();
   renderer.render(scene, camera);
 }
 

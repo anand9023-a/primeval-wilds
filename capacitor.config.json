@@ -1,10 +1,10 @@
 {
-  "appId": "com.primevalwilds.game",
-  "appName": "Primeval Wilds",
+  "appId": "com.primalx.survival",
+  "appName": "PRIMALX",
   "webDir": "www",
   "bundledWebRuntime": false,
   "android": {
     "allowMixedContent": true,
-    "backgroundColor": "#0b120e"
+    "backgroundColor": "#0a0c0a"
   }
 }

@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="theme-color" content="#0b120e" />
-  <title>Primeval Wilds — Real 3D Mobile</title>
+  <meta name="theme-color" content="#0a0c0a" />
+  <title>PRIMALX — Prehistoric Open World</title>
   <link rel="stylesheet" href="./styles.css" />
   <script type="importmap">
     {
@@ -18,24 +18,94 @@
 </head>
 <body>
   <div id="gameContainer"></div>
-  <div id="speedBlurOverlay" class="speed-blur-overlay"></div>
 
-  <!-- Lobby / Start Screen (Never blocks play on network) -->
-  <div id="startOverlay" class="overlay">
-    <div class="overlay-card">
-      <div class="eyebrow">REAL 3D MOBILE · OFFLINE ENGINE</div>
-      <h1>Primeval Wilds</h1>
-      <p id="loadingStatus">Ready to launch with Base Pack (Cabin + Jeep)</p>
-      <div class="load-bar-wrap">
-        <div id="loadBarFill" class="load-bar-fill"></div>
+  <!-- 1. Theme Splash & Loading Screen -->
+  <div id="splashScreen" class="splash-screen">
+    <div class="splash-content">
+      <div class="brand-logo large">
+        <svg viewBox="0 0 64 64" class="logo-svg" aria-hidden="true">
+          <polygon points="32,4 58,20 58,44 32,60 6,44 6,20" fill="#102016" stroke="#f5b942" stroke-width="3"/>
+          <path d="M18 44 L32 16 L46 44 Z" fill="#2e593d"/>
+          <path d="M23 44 L32 25 L41 44 Z" fill="#4ae57d" opacity="0.85"/>
+          <path d="M28 48 L36 30 M32 49 L40 34" stroke="#f5b942" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+        <div class="brand-text">
+          <span class="brand-main">PRIMAL<span>X</span></span>
+          <span class="brand-sub">OPEN WORLD SURVIVAL</span>
+        </div>
       </div>
-      <div id="loadPercent" class="load-percent">0%</div>
-      <button id="startBtn" class="start-btn" type="button">PLAY GAME</button>
-      <button id="openPacksLobbyBtn" class="secondary-btn" type="button">MAPS & PACKS</button>
+
+      <div class="splash-loader">
+        <div class="load-bar-wrap">
+          <div id="loadBarFill" class="load-bar-fill"></div>
+        </div>
+        <div class="splash-status-row">
+          <span id="loadingStatus">Preparing terrain & gravity...</span>
+          <span id="loadPercent">0%</span>
+        </div>
+      </div>
     </div>
   </div>
 
-  <!-- In-Game HUD -->
+  <!-- 2. Live 3D Prehistoric Lobby (Home Screen) -->
+  <div id="lobbyOverlay" class="lobby-overlay hidden">
+    <!-- Top-Left: Logo + Survivor Profile -->
+    <div class="lobby-top-left">
+      <div class="profile-chip">
+        <svg viewBox="0 0 64 64" class="logo-svg small" aria-hidden="true">
+          <polygon points="32,4 58,20 58,44 32,60 6,44 6,20" fill="#102016" stroke="#f5b942" stroke-width="3.5"/>
+          <path d="M18 44 L32 16 L46 44 Z" fill="#4ae57d"/>
+          <path d="M28 48 L36 30" stroke="#f5b942" stroke-width="3.5" stroke-linecap="round"/>
+        </svg>
+        <div>
+          <div class="profile-name">PRIMAL<span class="amber">X</span> · P1</div>
+          <div id="lobbyEnvLabel" class="profile-sub">LVL 1 · BASE CAMP</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top-Right: Cloud Packs, HUD Editor, GFX, Sound -->
+    <div class="lobby-top-right">
+      <button id="lobbyPacksBtn" class="lobby-icon-btn" type="button">
+        <span>PACKS</span>
+        <span id="packsDot" class="notify-dot"></span>
+      </button>
+      <button id="lobbyHudBtn" class="lobby-icon-btn" type="button">HUD</button>
+      <button id="lobbyGfxBtn" class="lobby-icon-btn" type="button">GFX</button>
+      <button id="lobbySoundBtn" class="lobby-icon-btn" type="button">SFX</button>
+    </div>
+
+    <!-- Left Vertical Rail: Custom Model Importer & Storage -->
+    <div class="lobby-left-rail">
+      <button id="lobbyImportBtn" class="rail-btn" type="button">
+        <span class="rail-ico">+</span>
+        <span>MODEL</span>
+      </button>
+      <button id="lobbyStorageBtn" class="rail-btn" type="button">
+        <span class="rail-ico">DB</span>
+        <span>FILES</span>
+      </button>
+    </div>
+
+    <div class="lobby-hint">Swipe center to rotate character</div>
+
+    <!-- Bottom-Left: Map Selector & Download Card -->
+    <div class="lobby-bottom-left">
+      <div class="map-card">
+        <div class="map-card-label">WORLD MAP</div>
+        <div id="lobbyMapTitle" class="map-card-title">Base Camp (Cabin)</div>
+        <div id="lobbyMapSub" class="map-card-sub">Forest Road · 85.4 MB pack</div>
+        <button id="lobbyDownloadBtn" class="map-dl-btn" type="button">DOWNLOAD FOREST MAP</button>
+      </div>
+    </div>
+
+    <!-- Bottom-Right: Primary START Button -->
+    <div class="lobby-bottom-right">
+      <button id="startBtn" class="ff-start-btn" type="button">START</button>
+    </div>
+  </div>
+
+  <!-- 3. In-Game HUD (No Jeep yet — clean survival controls) -->
   <div id="hud" class="hidden">
     <div class="hud-top-left">
       <div class="stat-group">
@@ -47,21 +117,21 @@
         <div class="bar"><div id="staminaBar" class="bar-fill stamina"></div></div>
       </div>
       <div class="info-pill">
-        <span id="statusText">On Foot · Ready</span>
-        <span id="speedLabel" class="speed-readout hidden">0 km/h · 4x4</span>
+        <span id="statusText">Grounded · Earth 9.81 m/s²</span>
       </div>
     </div>
 
     <div class="hud-top-right">
       <div id="minimapWrap" class="minimap-wrap" data-hud-id="minimapWrap" data-hud-label="Minimap">
-        <canvas id="minimap" width="92" height="92"></canvas>
+        <canvas id="minimap" width="90" height="90"></canvas>
       </div>
       <div class="hud-buttons">
+        <button id="lobbyReturnBtn" class="hud-btn" type="button">LOBBY</button>
+        <button id="importBtn" class="hud-btn accent" type="button">+GLB</button>
         <button id="packsBtn" class="hud-btn accent" type="button">PACKS</button>
         <button id="hudEditBtn" class="hud-btn accent" type="button">HUD</button>
         <button id="settingsBtn" class="hud-btn" type="button">GFX</button>
         <button id="camBtn" class="hud-btn" type="button">CAM</button>
-        <button id="lightsBtn" class="hud-btn" type="button">LIGHT</button>
         <button id="soundBtn" class="hud-btn" type="button">SFX</button>
       </div>
     </div>
@@ -73,22 +143,13 @@
       <div id="joystickKnob" class="joystick-knob"></div>
     </div>
 
-    <!-- Right Action Controls (Independently Movable & Resizable in HUD Editor) -->
-    <button id="btnSit" class="action-btn hud-movable" data-hud-id="btnSit" data-hud-label="SIT" type="button">
-      <span class="ico">SIT</span>
-    </button>
-    <button id="btnRun" class="action-btn hud-movable" data-hud-id="btnRun" data-hud-label="RUN" type="button">
-      <span class="ico">RUN</span>
-    </button>
-    <button id="btnDrive" class="action-btn drive hud-movable" data-hud-id="btnDrive" data-hud-label="DRIVE" type="button">
-      <span class="ico">DRIVE</span>
-    </button>
-    <button id="btnJump" class="action-btn jump hud-movable" data-hud-id="btnJump" data-hud-label="JUMP" type="button">
-      <span class="ico">JUMP</span>
-    </button>
+    <!-- Right Action Pad (Movable & Resizable in HUD Editor) -->
+    <button id="btnSit" class="action-btn hud-movable" data-hud-id="btnSit" data-hud-label="SIT" type="button">SIT</button>
+    <button id="btnRun" class="action-btn hud-movable" data-hud-id="btnRun" data-hud-label="RUN" type="button">RUN</button>
+    <button id="btnJump" class="action-btn jump hud-movable" data-hud-id="btnJump" data-hud-label="JUMP" type="button">JUMP</button>
   </div>
 
-  <!-- Custom HUD Editor Toolbar (Free Fire style) -->
+  <!-- Custom HUD Editor Toolbar -->
   <div id="hudEditorBar" class="hud-editor-bar hidden">
     <div class="editor-title">HUD Edit Mode — Drag any button (<span id="selectedHudLabel">None</span>)</div>
     <div class="editor-sliders">
@@ -101,19 +162,48 @@
     </div>
   </div>
 
-  <!-- Maps & Resource Packs Downloader Modal (Free Fire style) -->
+  <!-- Custom 3D Model Uploader Modal (.glb / .gltf saved to IndexedDB) -->
+  <div id="importModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Import Custom 3D Model (.GLB)</h2>
+        <button id="closeImportBtn" class="close-btn" type="button">✕</button>
+      </div>
+      <p class="modal-sub">Pick any .glb / .gltf file from your phone. It saves offline in IndexedDB and snaps to the real ground.</p>
+
+      <label class="field-label">Model Slot</label>
+      <select id="importSlotSelect" class="field-select">
+        <option value="prop">Dino / Prop (in front of player)</option>
+        <option value="cabin">Replace Cabin / House</option>
+        <option value="forest">Replace Forest / Map Terrain</option>
+        <option value="character">Replace Character</option>
+      </select>
+
+      <label class="field-label">Target Size (meters)</label>
+      <input id="importSizeInput" class="field-input" type="number" min="1" max="300" step="1" value="6" />
+
+      <input id="glbFileInput" type="file" accept=".glb,.gltf" class="hidden" />
+      <div class="modal-row-actions">
+        <button id="pickGlbBtn" class="panel-btn primary full" type="button">CHOOSE .GLB FILE FROM PHONE</button>
+      </div>
+
+      <div id="customModelsList" class="custom-list"></div>
+    </div>
+  </div>
+
+  <!-- Maps & Resource Packs Downloader Modal -->
   <div id="packsModal" class="modal hidden">
     <div class="modal-card">
       <div class="modal-head">
         <h2>Maps & Resource Packs</h2>
         <button id="closePacksBtn" class="close-btn" type="button">✕</button>
       </div>
-      <p class="modal-sub">Large maps download once and stay saved in phone storage for offline play.</p>
+      <p class="modal-sub">Download once and play offline from phone storage.</p>
 
       <div class="pack-item">
         <div>
-          <div class="pack-name">Base Pack (Cabin + Jeep + Character)</div>
-          <div class="pack-meta">36.7 MB · Built into APK</div>
+          <div class="pack-name">Base Pack (Cabin + Ground + Character)</div>
+          <div class="pack-meta">Built into APK · Offline ready</div>
         </div>
         <span class="badge installed">INSTALLED</span>
       </div>
@@ -121,7 +211,7 @@
       <div class="pack-item">
         <div class="pack-info">
           <div class="pack-name">Forest Road Map (Full Real 3D)</div>
-          <div id="forestPackMeta" class="pack-meta">~85.4 MB · Not downloaded</div>
+          <div id="forestPackMeta" class="pack-meta">~85.4 MB · Tap Download</div>
           <div class="load-bar-wrap small">
             <div id="forestPackBar" class="load-bar-fill"></div>
           </div>
@@ -143,19 +233,19 @@
         <h2>Graphics Settings</h2>
         <button id="closeSettingsBtn" class="close-btn" type="button">✕</button>
       </div>
-      <p class="modal-sub">Lower quality increases FPS and stops lag on mobile phones.</p>
+      <p class="modal-sub">Lower quality improves FPS and reduces heat on mobile phones.</p>
       <div class="gfx-grid">
         <button class="gfx-btn" data-gfx="low" type="button">
-          <strong>SMOOTH (Low)</strong>
+          <strong>SMOOTH</strong>
           <span>Best FPS · Shadows Off</span>
         </button>
         <button class="gfx-btn active" data-gfx="medium" type="button">
-          <strong>STANDARD (Medium)</strong>
+          <strong>STANDARD</strong>
           <span>Balanced · Soft Shadows</span>
         </button>
         <button class="gfx-btn" data-gfx="high" type="button">
-          <strong>ULTRA (High)</strong>
-          <span>Sharpest · Full Detail</span>
+          <strong>ULTRA</strong>
+          <span>Sharp · Max Detail</span>
         </button>
       </div>
     </div>
